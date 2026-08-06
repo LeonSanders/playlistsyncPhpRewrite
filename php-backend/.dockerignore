@@ -1,0 +1,7 @@
+/vendor
+/node_modules
+/.git
+/.idea
+/.vscode
+/storage/logs/*
+!storage/logs/.gitkeep

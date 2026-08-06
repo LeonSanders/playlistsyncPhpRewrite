@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: playlistsync
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./php-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_KEY: "${APP_KEY:-}"
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: playlistsync
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      SPOTIFY_CLIENT_ID: "${SPOTIFY_CLIENT_ID}"
+      SPOTIFY_CLIENT_SECRET: "${SPOTIFY_CLIENT_SECRET}"
+      SPOTIFY_REDIRECT_URI: "${SPOTIFY_REDIRECT_URI:-http://localhost/auth/spotify/callback}"
+      TIDAL_CLIENT_ID: "${TIDAL_CLIENT_ID}"
+      TIDAL_CLIENT_SECRET: "${TIDAL_CLIENT_SECRET}"
+      TIDAL_REDIRECT_URI: "${TIDAL_REDIRECT_URI:-http://localhost/auth/tidal/callback}"
+      TIDAL_COUNTRY_CODE: "${TIDAL_COUNTRY_CODE:-US}"
+      FRONTEND_URL: "${FRONTEND_URL:-http://localhost}"
+    ports:
+      - "5001:5001"
+
+  frontend:
+    build: ./vue-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  pgdata:
