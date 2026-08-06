@@ -83,7 +83,15 @@ const synced = computed(() => trackStatus.value.filter(t => t.status === 'synced
 const missing = computed(() => trackStatus.value.filter(t => t.status === 'missing').length)
 const newTracks = computed(() => trackStatus.value.filter(t => t.status === 'new').length)
 const syncEnabled = computed(() =>
-  (!importedPlaylist.value && !!activeMapping.value) || (!!importedPlaylist.value && importTargetConnected.value))
+  (!!importedPlaylist.value && importTargetConnected.value)
+  || (!importedPlaylist.value && (!!activeMapping.value || (selectedLeft.value && selectedRight.value)))
+)
+
+const findMappingPair = (left: Playlist, right: Playlist) =>
+  mappings.value.find(m =>
+    (m.sourcePlaylistId === left.id && m.targetPlaylistId === right.id)
+    || (m.sourcePlaylistId === right.id && m.targetPlaylistId === left.id)
+  ) ?? null
 
 const bottomMeta = computed(() => {
   if (importedPlaylist.value) {
@@ -109,13 +117,35 @@ const selectLeft = async (pl: Playlist) => {
   selectedLeft.value = pl
   syncResult.value = null
   trackStatus.value = []
-  const existing = mappings.value.find(m => m.sourcePlaylistId === pl.id || m.targetPlaylistId === pl.id)
+  let existing = mappings.value.find(m => m.sourcePlaylistId === pl.id || m.targetPlaylistId === pl.id)
+  if (!existing && selectedRight.value) {
+    existing = findMappingPair(pl, selectedRight.value)
+  }
   activeMapping.value = existing ?? null
   if (existing) {
+    autoSync.value = existing.autoSync
     const s = await api.sync.getStatus(existing.id)
     trackStatus.value = s
     const rightId = layout.left === 'spotify' ? existing.targetPlaylistId : existing.sourcePlaylistId
     selectedRight.value = rightPlaylists.value.find(p => p.id === rightId) ?? null
+  }
+}
+
+const selectRight = async (pl: Playlist) => {
+  selectedRight.value = pl
+  syncResult.value = null
+  trackStatus.value = []
+  let existing = mappings.value.find(m => m.sourcePlaylistId === pl.id || m.targetPlaylistId === pl.id)
+  if (!existing && selectedLeft.value) {
+    existing = findMappingPair(selectedLeft.value, pl)
+  }
+  activeMapping.value = existing ?? null
+  if (existing) {
+    autoSync.value = existing.autoSync
+    const s = await api.sync.getStatus(existing.id)
+    trackStatus.value = s
+    const leftId = layout.right === 'spotify' ? existing.targetPlaylistId : existing.sourcePlaylistId
+    selectedLeft.value = leftPlaylists.value.find(p => p.id === leftId) ?? null
   }
 }
 
@@ -158,7 +188,37 @@ const handleSync = async () => {
       }
       return
     }
-    if (!activeMapping.value) return
+    if (!activeMapping.value) {
+      if (!selectedLeft.value || !selectedRight.value) {
+        return
+      }
+
+      const mappingId = await api.sync.createMapping({
+        sourceService: layout.left,
+        sourcePlaylistId: selectedLeft.value.id,
+        targetService: layout.right,
+        targetPlaylistId: selectedRight.value.id,
+        direction: 'SourceToTarget',
+        autoSync: autoSync.value,
+      })
+
+      const created: Mapping = {
+        id: mappingId,
+        sourceService: layout.left,
+        sourcePlaylistId: selectedLeft.value.id,
+        sourcePlaylistName: selectedLeft.value.name,
+        targetService: layout.right,
+        targetPlaylistId: selectedRight.value.id,
+        targetPlaylistName: selectedRight.value.name,
+        direction: 'SourceToTarget',
+        autoSync: autoSync.value,
+        lastSyncedAt: undefined,
+        lastSyncStatus: 'never',
+      }
+
+      mappings.value.push(created)
+      activeMapping.value = created
+    }
     const result = await api.sync.triggerSync(activeMapping.value.id)
     syncResult.value = result
     if (result.success) {
@@ -173,6 +233,23 @@ const handleSync = async () => {
     showToast(e.message, 'error')
   } finally {
     syncing.value = false
+  }
+}
+
+const toggleAutoSync = async () => {
+  autoSync.value = !autoSync.value
+
+  if (!activeMapping.value) {
+    return
+  }
+
+  try {
+    await api.sync.updateMapping(activeMapping.value.id, { autoSync: autoSync.value })
+    activeMapping.value.autoSync = autoSync.value
+    showToast(`Auto-sync ${autoSync.value ? 'enabled' : 'disabled'}`)
+  } catch (e: any) {
+    showToast(e.message, 'error')
+    autoSync.value = !autoSync.value
   }
 }
 
@@ -302,7 +379,7 @@ const handleDisconnect = async (service: string) => {
             <path d="M8 16H3v5"/>
           </svg>
         </button>
-        <button class="auto-btn" :class="autoSync ? 'auto-on' : ''" @click="autoSync = !autoSync" title="Toggle auto-sync">
+        <button class="auto-btn" :class="autoSync ? 'auto-on' : ''" @click="toggleAutoSync" title="Toggle auto-sync">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
           </svg>
@@ -367,7 +444,7 @@ const handleDisconnect = async (service: string) => {
             :playlist="p"
             :selected="selectedRight?.id === p.id"
             :accent="layout.right"
-            @select="selectedRight = p" />
+            @select="selectRight(p)" />
         </div>
       </div>
     </div>

@@ -34,6 +34,13 @@ class SyncController extends Controller
             return response()->noContent(401);
         }
 
+        $sourceService = (string) $request->json('sourceService');
+        $targetService = (string) $request->json('targetService');
+        if (! in_array($sourceService, ['spotify', 'tidal'], true)
+            || ! in_array($targetService, ['spotify', 'tidal'], true)) {
+            return response('Invalid service', 400);
+        }
+
         $direction = SyncDirection::parse((string) $request->json('direction', ''));
         if ($direction === null) {
             return response('Invalid direction', 400);
@@ -41,9 +48,9 @@ class SyncController extends Controller
 
         $mapping = SyncMapping::create([
             'user_id' => $userId,
-            'source_service' => (string) $request->json('sourceService'),
+            'source_service' => $sourceService,
             'source_playlist_id' => (string) $request->json('sourcePlaylistId'),
-            'target_service' => (string) $request->json('targetService'),
+            'target_service' => $targetService,
             'target_playlist_id' => (string) $request->json('targetPlaylistId'),
             'direction' => $direction->value,
             'auto_sync' => (bool) $request->json('autoSync', true),
@@ -114,6 +121,11 @@ class SyncController extends Controller
             return response()->noContent(401);
         }
 
+        $mapping = SyncMapping::where('id', $id)->where('user_id', $userId)->first();
+        if ($mapping === null) {
+            return response()->noContent(404);
+        }
+
         return response()->json($this->syncService->getTrackSyncStatus($userId, $id));
     }
 
@@ -144,10 +156,15 @@ class SyncController extends Controller
             return response()->noContent(401);
         }
 
+        $targetService = (string) $request->json('targetService');
+        if (! in_array($targetService, ['spotify', 'tidal'], true)) {
+            return response('Invalid target service', 400);
+        }
+
         $result = $this->syncService->syncFromTracks(
             $userId,
             $request->json('sourceTracks', []),
-            (string) $request->json('targetService'),
+            $targetService,
             (string) $request->json('targetPlaylistId', ''),
             (string) $request->json('targetPlaylistName', ''),
         );

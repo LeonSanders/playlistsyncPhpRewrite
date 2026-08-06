@@ -158,7 +158,10 @@ class TidalService
             return [];
         }
 
-        return array_map(fn (array $t) => $this->mapTrack($t), $result['included']);
+        return array_map(
+            fn (array $t) => $this->mapTrack($t),
+            array_filter($result['included'], fn (array $item) => ($item['type'] ?? '') === 'tracks')
+        );
     }
 
     public function createPlaylist(string $userId, string $name): string

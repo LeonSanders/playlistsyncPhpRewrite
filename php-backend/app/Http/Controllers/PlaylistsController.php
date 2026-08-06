@@ -46,6 +46,10 @@ class PlaylistsController extends Controller
             return response()->noContent(401);
         }
 
+        if (! in_array($service, ['spotify', 'tidal'], true)) {
+            return response('Invalid service', 400);
+        }
+
         $tracks = $service === 'spotify'
             ? $this->spotify->getPlaylistTracks($userId, $playlistId)
             : $this->tidal->getPlaylistTracks($userId, $playlistId);
@@ -56,9 +60,6 @@ class PlaylistsController extends Controller
     public function fromUrl(Request $request)
     {
         $userId = $request->cookie('user_id') ?? '';
-        if ($userId === '') {
-            return response()->noContent(401);
-        }
 
         $parsed = $this->parsePlaylistUrl((string) $request->json('url'));
         if ($parsed === null) {
