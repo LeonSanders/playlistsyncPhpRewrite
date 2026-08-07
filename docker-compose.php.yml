@@ -40,6 +40,8 @@ services:
       TIDAL_REDIRECT_URI: "${TIDAL_REDIRECT_URI:-http://localhost/auth/tidal/callback}"
       TIDAL_COUNTRY_CODE: "${TIDAL_COUNTRY_CODE:-US}"
       FRONTEND_URL: "${FRONTEND_URL:-http://localhost}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "5001:5001"
 

@@ -9,6 +9,9 @@
     "ms-azuretools.vscode-docker",
     "humao.rest-client",
     "formulahendry.dotnet-test-explorer",
-    "streetsidesoftware.code-spell-checker"
+    "streetsidesoftware.code-spell-checker",
+    "xdebug.php-debug",
+    "Vue.volar",
+    "mikestead.dotenv"
   ]
 }

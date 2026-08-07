@@ -9,6 +9,13 @@ RUN apk add --no-cache \
     && docker-php-ext-install pdo_pgsql pgsql opcache \
     && mkdir -p /run/nginx
 
+RUN apk add --no-cache $PHPIZE_DEPS linux-headers \
+    && pecl install xdebug \
+    && docker-php-ext-enable xdebug \
+    && apk del $PHPIZE_DEPS linux-headers
+
+COPY docker/xdebug.ini /usr/local/etc/php/conf.d/zz-xdebug.ini
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html

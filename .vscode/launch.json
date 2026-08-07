@@ -74,6 +74,43 @@
         "/src": "${workspaceFolder}/backend"
       },
       "justMyCode": false
+    },
+    {
+      "name": "Listen for XDebug (Laravel/Docker)",
+      "type": "php",
+      "request": "launch",
+      "port": 9003,
+      "pathMappings": {
+        "/var/www/html": "${workspaceFolder}/php-backend"
+      },
+      "ignore": [
+        "**/vendor/**/*.php"
+      ],
+      "stopOnEntry": false
+    },
+    {
+      "name": "Vite dev server (Vue)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "cwd": "${workspaceFolder}/vue-frontend",
+      "console": "integratedTerminal",
+      "serverReadyAction": {
+        "pattern": "Local:.+(http://localhost:[0-9]+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Vue frontend (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/vue-frontend/src"
     }
   ],
   "compounds": [
@@ -90,6 +127,15 @@
       "configurations": [
         "Attach to Backend (Docker)",
         "Frontend (Vite)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "PHP Full Stack (Docker)",
+      "configurations": [
+        "Listen for XDebug (Laravel/Docker)",
+        "Vite dev server (Vue)",
+        "Vue frontend (Chrome)"
       ],
       "stopAll": true
     }
